@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>台中館業績報表系統</title>
+    <style>
+        :root {
+            --primary: #c0392b;
+            --secondary: #2c3e50;
+            --target-gold: #f39c12;
+            --staff-green: #27ae60;
+            --bg: #f5f6fa;
+            --import-blue: #2980b9;
+            --quick-purple: #8e44ad;
+        }
+
+        body { font-family: "Microsoft JhengHei", sans-serif; background-color: var(--bg); margin: 0; padding: 15px; display: flex; justify-content: center; }
+        .container { display: flex; gap: 15px; width: 100%; max-width: 1600px; align-items: flex-start; }
+
+        .import-part { flex: 0.6; position: sticky; top: 15px; display: flex; flex-direction: column; gap: 15px; }
+        .import-box { background: #ebf2f7; border: 2px dashed var(--import-blue); padding: 18px; border-radius: 12px; }
+        .quick-box { background: #f4ecf7; border: 2px dashed var(--quick-purple); padding: 18px; border-radius: 12px; }
+
+        .input-part { flex: 1.4; }
+        .card { background: #fff; padding: 18px; border-radius: 12px; box-shadow: 0 4px 10px rgba(0,0,0,0.05); margin-bottom: 15px; border: 1px solid #dcdde1; }
+        
+        .output-part { background: var(--secondary); padding: 20px; border-radius: 12px; color: #ecf0f1; flex: 1; position: sticky; top: 15px; height: calc(100vh - 30px); display: flex; flex-direction: column; }
+
+        h2 { font-size: 24px; color: var(--primary); margin: 0 0 15px 0; font-weight: 900; }
+        h3 { font-size: 17px; margin: 0 0 10px 0; padding-bottom: 5px; border-bottom: 2px solid #eee; font-weight: 900; }
+        
+        .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 10px; }
+        .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+        .grid-staff { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; font-size: 13px; }
+        .grid-staff input { padding: 6px; font-size: 14px; width: 100%; box-sizing: border-box; }
+
+        .field-group { display: flex; flex-direction: column; }
+        label { font-size: 12px; color: #7f8c8d; margin-bottom: 3px; font-weight: bold; }
+        input { padding: 8px; border: 1px solid #dcdde1; border-radius: 6px; font-size: 15px; font-weight: 600; color: #2c3e50; }
+
+        textarea { width: 100%; height: 180px; padding: 12px; border-radius: 8px; border: 1px solid #ccc; font-size: 13px; resize: none; margin-bottom: 10px; box-sizing: border-box; }
+        
+        pre { white-space: pre-wrap; font-family: "Consolas", monospace; line-height: 1.4; font-size: 14px; background: rgba(0,0,0,0.25); padding: 12px; border-radius: 8px; flex-grow: 1; overflow-y: auto; }
+        
+        .btn-import { width: 100%; padding: 12px; background: var(--import-blue); color: white; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; }
+        .btn-quick { width: 100%; padding: 12px; background: var(--quick-purple); color: white; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; }
+        .copy-btn { width: 100%; padding: 15px; background: var(--primary); color: white; border: none; border-radius: 8px; font-size: 18px; font-weight: bold; cursor: pointer; margin-top: 10px; }
+        .clear-btn { padding: 8px 15px; background: #95a5a6; color: white; border: none; border-radius: 8px; font-size: 13px; cursor: pointer; }
+
+        .notice { font-size: 12px; color: #e74c3c; margin-bottom: 8px; font-weight: bold; background: #fff; padding: 4px 8px; border-radius: 4px; display: inline-block; }
+        .custom-staff-grid { display: grid; grid-template-columns: 2.2fr 1fr; gap: 8px; margin-top: 8px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="import-part">
+        <div class="import-box">
+            <h3 style="color: var(--import-blue); border: none; margin-top: 0;">📥 昨日累計匯入</h3>
+            <div class="notice">⚠️ 注意：本功能不匯入總私教金額與堂數</div>
+            <textarea id="importBox" placeholder="貼上昨日「總業績」段列..."></textarea>
+            <button onclick="parseImport()" class="btn-import">執行累計匯入</button>
+        </div>
+
+        <div class="quick-box">
+            <h3 style="color: var(--quick-purple); border: none; margin-top: 0;">⚡ 快速匯入 (執行/銷售/金額)</h3>
+            <div class="notice" style="color: var(--quick-purple);">💡 「總業績」將直接覆蓋總計格</div>
+            <textarea id="quickInput" placeholder="直接貼上：&#10;執行 69&#10;銷售 56&#10;金額 88,200&#10;總業績 1,311,200 / 869堂"></textarea>
+            <button onclick="smartQuickImport()" class="btn-quick">智慧填入私教與執行</button>
+        </div>
+    </div>
+
+    <div class="input-part">
+        <h2>📊 台中館業績報表系統</h2>
+        <div class="card" style="display: flex; align-items: center; justify-content: space-between;">
+            <div class="field-group" style="width: 180px;"><label>報表日期</label><input type="date" id="reportDate"></div>
+            <button class="clear-btn" onclick="clearAllData()">🗑️ 清除紀錄</button>
+        </div>
+
+        <div class="card">
+            <h3 style="color: var(--primary); border-color: var(--primary);">今日業績</h3>
+            <div class="grid-4">
+                <div class="field-group"><label>半年 (0.5計)</label><input type="number" id="tHalf" value="0"></div>
+                <div class="field-group"><label>一年</label><input type="number" id="tOne" value="0"></div>
+                <div class="field-group"><label>二年</label><input type="number" id="tTwo" value="0"></div>
+                <div class="field-group"><label>會籍營業額</label><input type="number" id="tMem$" value="0"></div>
+            </div>
+            <div class="grid-4">
+                <div class="field-group"><label>私教(金額)</label><input type="number" id="tPt$" value="0"></div>
+                <div class="field-group"><label>私教(堂)</label><input type="number" id="tPtQty" value="0"></div>
+                <div class="field-group"><label>其他營業額</label><input type="number" id="tOther$" value="0"></div>
+                <div class="field-group"><label>商品(金額)</label><input type="number" id="tProd$" value="0"></div>
+            </div>
+            <div class="grid-4">
+                <div class="field-group"><label>執行(堂)</label><input type="number" id="tExecQty" value="0"></div>
+                <div class="field-group"><label>今日新單</label><input type="number" id="tNew" value="0"></div>
+                <div class="field-group"><label>今日續約</label><input type="number" id="tRenew" value="0"></div>
+                <div class="field-group"><label>教練人數</label><input type="number" id="coach" value="16"></div>
+            </div>
+        </div>
+
+        <div class="card">
+            <h3 style="color: var(--import-blue); border-color: var(--import-blue);">總業績 <span id="dynamicDateHint" style="font-size: 13px; font-weight: normal;"></span></h3>
+            <div class="grid-4">
+                <div class="field-group"><label>總會籍金額</label><input type="number" id="pMem$" value="0"></div>
+                <div class="field-group"><label>總會籍張數</label><input type="number" id="pMemQty" step="0.5" value="0"></div>
+                <div class="field-group"><label>總私教金額</label><input type="number" id="pPtReal$" value="0"></div>
+                <div class="field-group"><label>總私教堂數</label><input type="number" id="pPtQty" value="0"></div>
+            </div>
+            <div class="grid-4">
+                <div class="field-group"><label>總其他營業額</label><input type="number" id="pOther$" value="0"></div>
+                <div class="field-group"><label>總商品</label><input type="number" id="pProd$" value="0"></div>
+                <div class="field-group"><label>總執行</label><input type="number" id="pExecQty" value="0"></div>
+                <div class="field-group"><label>累積新單</label><input type="number" id="pNew" value="0"></div>
+            </div>
+            <div class="grid-4">
+                <div class="field-group"><label>累積續約</label><input type="number" id="pRenew" value="0"></div>
+            </div>
+        </div>
+
+        <div class="card">
+            <h3 style="color: var(--target-gold); border-color: var(--target-gold);">本月業績目標</h3>
+            <div class="grid-3">
+                <div class="field-group"><label>會籍目標(張)</label><input type="number" id="tarMem" value="140"></div>
+                <div class="field-group"><label>私教目標(萬)</label><input type="number" id="tarPt" value="285"></div>
+                <div class="field-group"><label>執行目標(堂)</label><input type="number" id="tarExec" value="1500"></div>
+            </div>
+        </div>
+
+        <div class="card">
+            <h3 style="color: var(--staff-green); border-color: var(--staff-green);">館內人員配置 (0隱藏)</h3>
+            <div class="grid-staff">
+                <div class="field-group"><label>教練</label><input type="number" id="staff_coach" value="16"></div>
+                <div class="field-group"><label>業務</label><input type="number" id="staff_sales" value="4"></div>
+                <div class="field-group"><label>櫃檯</label><input type="number" id="staff_counter" value="7"></div>
+                <div class="field-group"><label>主管</label><input type="number" id="staff_manager" value="7"></div>
+                <div class="field-group" style="grid-column: span 2;"><label>有氧管理師、工班</label><input type="number" id="staff_special" value="2"></div>
+            </div>
+            <div style="margin-top: 10px; border-top: 1px solid #eee; padding-top: 8px;">
+                <div class="custom-staff-grid">
+                    <input type="text" id="cTitle1" value="新人櫃檯">
+                    <input type="number" id="cVal1" value="1">
+                    <input type="text" id="cTitle2" placeholder="職稱">
+                    <input type="number" id="cVal2" value="0">
+                    <input type="text" id="cTitle3" placeholder="職稱">
+                    <input type="number" id="cVal3" value="0">
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="output-part">
+        <h2 style="color:#ecf0f1; font-size: 20px;">📋 報表內容預覽</h2>
+        <pre id="previewText"></pre>
+        <button class="copy-btn" onclick="copyNow()">複製報表文字</button>
+    </div>
+</div>
+
+<script>
+    const dateEl = document.getElementById('reportDate');
+    const inputIds = [
+        'tHalf','tOne','tTwo','tMem$','tPt$','tPtQty','tProd$','tOther$','tExecQty','tNew','tRenew',
+        'pMem$','pMemQty','pPtReal$','pPtQty','pProd$','pOther$','pExecQty','pNew','pRenew',
+        'tarMem','tarPt','tarExec',
+        'staff_coach','staff_sales','staff_counter','staff_manager','staff_special',
+        'cTitle1','cVal1','cTitle2','cVal2','cTitle3','cVal3','coach'
+    ];
+
+    window.onload = () => {
+        inputIds.forEach(id => {
+            const saved = localStorage.getItem(id);
+            if (saved !== null) document.getElementById(id).value = saved;
+        });
+        if(!dateEl.value) dateEl.value = new Date().toISOString().split('T')[0];
+        run();
+    };
+
+    function smartQuickImport() {
+        const text = document.getElementById('quickInput').value;
+        if(!text) return;
+
+        const getNum = (regex) => {
+            const match = text.match(regex);
+            // 這裡也同步加強位數抓取
+            return match ? parseFloat(match[1].replace(/,/g, '')) : null;
+        };
+
+        const exec = getNum(/執行\s*([\d,.]+)/);
+        if(exec !== null) document.getElementById('tExecQty').value = exec;
+
+        const saleQty = getNum(/銷售\s*([\d,.]+)/);
+        if(saleQty !== null) document.getElementById('tPtQty').value = saleQty;
+
+        const money = getNum(/金額\s*([\d,.]+)/);
+        if(money !== null) document.getElementById('tPt$').value = money;
+
+        const totalMoneyMatch = text.match(/總業績\s*([\d,.]+)/);
+        const totalQtyMatch = text.match(/總業績.*?\/\s*([\d,.]+)\s*堂/);
+        
+        if(totalMoneyMatch) document.getElementById('pPtReal$').value = parseFloat(totalMoneyMatch[1].replace(/,/g, ''));
+        if(totalQtyMatch) document.getElementById('pPtQty').value = parseFloat(totalQtyMatch[1].replace(/,/g, ''));
+
+        document.getElementById('quickInput').value = "";
+        run();
+    }
+
+    function parseImport() {
+        const text = document.getElementById('importBox').value;
+        if(!text) return;
+
+        // 全新強化：抓取所有數字直到碰到斜槓、空格或特定國字為止
+        const getFullNum = (regex) => {
+            const match = text.match(regex);
+            if (!match) return 0;
+            // 抓取第一組匹配，移除所有逗號，並切掉任何非數字結尾
+            let val = match[1].replace(/,/g, '');
+            return parseFloat(val) || 0;
+        };
+        
+        // 使用更寬鬆但更長位數的匹配規則
+        document.getElementById('pMem$').value = getFullNum(/總會籍\s*[:：]\s*([\d,.]+)/);
+        document.getElementById('pMemQty').value = getFullNum(/總會籍\s*[:：]\s*[\d,.]+\/([\d,.]+)/);
+        document.getElementById('pOther$').value = getFullNum(/總其他營業額[：:]\s*([\d,.]+)/);
+        document.getElementById('pProd$').value = getFullNum(/總商品[：:]\s*([\d,.]+)/);
+        document.getElementById('pExecQty').value = getFullNum(/總執行[：:]\s*([\d,.]+)/);
+        document.getElementById('pNew').value = getFullNum(/累積新單[：:]\s*([\d,.]+)/);
+        document.getElementById('pRenew').value = getFullNum(/累積續約[：:]\s*([\d,.]+)/);
+
+        document.getElementById('importBox').value = "";
+        run();
+    }
+
+    function run() {
+        const v = (id) => parseFloat(document.getElementById(id).value) || 0;
+        const s = (id) => document.getElementById(id).value;
+        inputIds.forEach(id => localStorage.setItem(id, document.getElementById(id).value));
+
+        const d = new Date(dateEl.value);
+        const month = d.getMonth() + 1;
+        const day = d.getDate();
+        const daysInMonth = new Date(d.getFullYear(), month, 0).getDate();
+
+        document.getElementById('dynamicDateHint').innerText = day === 1 ? `(${month}/1 - ${month}/1)` : `(${month}/1 - ${month}/${day - 1})`;
+
+        const tHalfRaw = v('tHalf'); 
+        const tMemQtyCalc = (tHalfRaw * 0.5) + v('tOne') + v('tTwo'); 
+        
+        const totMem$ = v('pMem$') + v('tMem$');
+        const totMemQty = v('pMemQty') + tMemQtyCalc;
+        const totOther$ = v('pOther$') + v('tOther$');
+        const totProd$ = v('pProd$') + v('tProd$');
+        const totExec = v('pExecQty') + v('tExecQty');
+
+        const finalPt$ = v('pPtReal$');
+        const finalPtQty = v('pPtQty');
+
+        const avgMem = Math.ceil((v('tarMem') / daysInMonth) * 10) / 10;
+        const avgPt$ = Math.ceil((v('tarPt') * 10000) / daysInMonth);
+        const avgExec = Math.ceil((v('tarExec') / daysInMonth) * 10) / 10;
+        const gateMem = Math.ceil((avgMem * day) * 10) / 10;
+        const gatePt$ = avgPt$ * day;
+        const gateExec = Math.ceil((avgExec * day) * 10) / 10;
+
+        let diffText = "";
+        if (totMemQty < gateMem) diffText += `會籍差額：${Math.round((gateMem - totMemQty) * 10) / 10}張\n`;
+        if (finalPt$ < gatePt$) diffText += `私教金額差額：${(gatePt$ - finalPt$).toLocaleString()}元\n`;
+        if (totExec < gateExec) diffText += `執行堂數差額：${Math.round(gateExec - totExec)}堂\n`;
+
+        let staffList = [];
+        if(v('staff_coach') > 0) staffList.push(`教練：${v('staff_coach')}`);
+        if(v('staff_sales') > 0) staffList.push(`業務：${v('staff_sales')}`);
+        if(v('staff_counter') > 0) staffList.push(`櫃檯：${v('staff_counter')}`);
+        if(v('staff_manager') > 0) staffList.push(`主管：${v('staff_manager')}`);
+        if(v('staff_special') > 0) staffList.push(`有氧管理師、工班：${v('staff_special')}`);
+        
+        for(let i=1; i<=3; i++){
+            let title = s('cTitle'+i).trim();
+            let val = v('cVal'+i);
+            if(title && val > 0) staffList.push(`${title}：${val}`);
+        }
+
+        const res = `台中館${month}/${day}業績
+會籍：${tMemQtyCalc}張
+半年：${tHalfRaw}張
+一年：${v('tOne')}張
+二年：${v('tTwo')}張
+會籍營業額：${v('tMem$').toLocaleString()}
+私教：${v('tPt$').toLocaleString()}/${v('tPtQty')}堂
+其他營業額：${v('tOther$').toLocaleString()}
+商品：${v('tProd$').toLocaleString()}
+教練人數：${v('coach')}
+執行：${v('tExecQty')}堂
+今日新單 : ${v('tNew')}張
+今日續約 : ${v('tRenew')}張
+
+${month}/1-${month}/${day}總業績
+總會籍 : ${totMem$.toLocaleString()}/${totMemQty}張
+總私教 : ${finalPt$.toLocaleString()}/${finalPtQty}堂
+總其他營業額：${totOther$.toLocaleString()}
+總商品：${totProd$.toLocaleString()}
+總執行：${totExec}堂
+累積新單：${v('pNew') + v('tNew')}張
+累積續約：${v('pRenew') + v('tRenew')}張
+
+會籍業績目標${v('tarMem')}張
+私教業績目標${v('tarPt')}萬
+執行堂數目標${v('tarExec')}堂${diffText ? `\n台中館${month}/${day}當日差額\n${diffText}` : ""}
+台中館${month}/${day}目標差距
+會籍差額：${Math.max(0, v('tarMem') - totMemQty).toFixed(1)}張
+私教差額：${Math.max(0, (v('tarPt') * 10000) - finalPt$).toLocaleString()}元
+執行差距：${Math.max(0, v('tarExec') - totExec)}堂
+
+${month}/${day}台中館
+${staffList.join('\n')}`;
+
+        document.getElementById('previewText').innerText = res;
+    }
+
+    function clearAllData() {
+        if(confirm("確定清除今日與累計數據？")) {
+            const ids = ['tHalf','tOne','tTwo','tMem$','tPt$','tPtQty','tProd$','tOther$','tExecQty','tNew','tRenew','pMem$','pMemQty','pPtReal$','pPtQty','pProd$','pOther$','pExecQty','pNew','pRenew','cVal1','cVal2','cVal3'];
+            ids.forEach(id => {
+                const el = document.getElementById(id);
+                if(el) el.value = 0;
+            });
+            run();
+        }
+    }
+
+    function copyNow() {
+        navigator.clipboard.writeText(document.getElementById('previewText').innerText);
+        alert("已複製！");
+    }
+
+    inputIds.forEach(id => document.getElementById(id).addEventListener('input', run));
+    dateEl.addEventListener('change', run);
+</script>
+</body>
+</html>
